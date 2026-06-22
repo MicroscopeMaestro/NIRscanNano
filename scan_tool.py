@@ -3,6 +3,8 @@ import os
 import sys
 import time
 import csv
+import argparse
+import random
 from datetime import datetime
 
 # Add the script's directory to python path
@@ -14,6 +16,40 @@ try:
 except ImportError as e:
     print(f"Error importing NIRS wrapper: {e}")
     sys.exit(1)
+
+
+class SimulatedNIRS:
+    """Offline simulator — same interface as NIRS, no hardware needed."""
+
+    class TYPES:
+        COLUMN_TYPE = 0
+        HADAMARD_TYPE = 1
+        SLEW_TYPE = 2
+
+    def display_version(self): return 9999
+    def clear_error_status(self): return 0
+    def set_lamp_on_off(self, v): return 0
+    def set_config(self, *a, **kw): return 0
+    def scan(self, *a, **kw): return 0
+
+    def get_scan_results(self):
+        n = 228
+        start, end = 900.0, 1700.0
+        step = (end - start) / (n - 1)
+        wavelengths = [round(start + i * step, 4) for i in range(n)]
+        base = [10000 + int(4000 * abs((i - n // 2) / (n / 2))) for i in range(n)]
+        intensity  = [b + random.randint(-300, 300) for b in base]
+        reference  = [b + random.randint(-200, 200) for b in base]
+        return {
+            "valid_length": n,
+            "wavelength": wavelengths,
+            "intensity": intensity,
+            "reference": reference,
+            "temperature_system": round(24.5 + random.uniform(-0.5, 0.5), 2),
+            "temperature_detector": round(23.0 + random.uniform(-0.5, 0.5), 2),
+            "humidity": round(45.0 + random.uniform(-2, 2), 2),
+            "pga": 1,
+        }
 
 def print_ascii_art():
     print("""
@@ -53,31 +89,43 @@ def draw_ascii_chart(wavelengths, intensities):
     print("--------------------------------------\n")
 
 def main():
+    parser = argparse.ArgumentParser(description="NIRscan Nano CLI scan utility")
+    parser.add_argument("--simulate", "-s", action="store_true",
+                        help="Run in simulation mode (no hardware required)")
+    parser.add_argument("--no-wait", action="store_true",
+                        help="Exit immediately if device not found instead of waiting")
+    args = parser.parse_args()
+
     print_ascii_art()
-    
-    print("Searching for NIRscan Nano device...")
-    nirs = check_connection()
-    
-    if not nirs:
-        print("\n[!] NIRscan Nano NOT detected.")
-        print("Please check that:")
-        print(" 1. The device is powered on (the green light should be flashing or solid).")
-        print(" 2. The device is connected to this machine via USB.")
-        print(" 3. The udev rules have been applied correctly.")
-        print("\nWaiting for device to be plugged in... (Press Ctrl+C to exit)")
-        
-        while not nirs:
-            try:
-                time.sleep(1.5)
-                nirs = check_connection()
-                if nirs:
-                    print("\n[+] NIRscan Nano detected successfully!")
-                    break
-            except KeyboardInterrupt:
-                print("\nExiting scan utility.")
-                sys.exit(0)
+
+    if args.simulate:
+        print("[SIM] Simulation mode — no hardware required.")
+        nirs = SimulatedNIRS()
     else:
-        print("[+] NIRscan Nano detected successfully!")
+        print("Searching for NIRscan Nano device...")
+        nirs = check_connection()
+
+        if not nirs:
+            print("\n[!] NIRscan Nano NOT detected.")
+            print("    1. Device powered on (green LED flashing or solid)?")
+            print("    2. USB connected?")
+            print("    3. udev rules applied? (sudo cp 99-nirscanner.rules /etc/udev/rules.d/)")
+            if args.no_wait:
+                print("\nUse --simulate to run without hardware.")
+                sys.exit(1)
+            print("\nWaiting for device... (Ctrl+C to exit | --simulate for offline mode)")
+            while not nirs:
+                try:
+                    time.sleep(1.5)
+                    nirs = check_connection()
+                    if nirs:
+                        print("\n[+] NIRscan Nano detected successfully!")
+                        break
+                except KeyboardInterrupt:
+                    print("\nExiting scan utility.")
+                    sys.exit(0)
+        else:
+            print("[+] NIRscan Nano detected successfully!")
 
     try:
         # Get configuration details

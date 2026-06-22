@@ -89,10 +89,17 @@ All endpoints return JSON.
 ## CLI Scan Tool
 
 ```bash
+# Real device (waits for USB connection)
 python3 scan_tool.py
+
+# Simulation mode — no hardware needed
+python3 scan_tool.py --simulate
+
+# Exit immediately if device not found
+python3 scan_tool.py --no-wait
 ```
 
-Connects to device, runs a scan, prints an ASCII spectrum chart, and saves results to `nir_scan_<timestamp>.csv`.
+Prints ASCII spectrum chart, saves results to `nir_scan_<timestamp>.csv`.
 
 ---
 
