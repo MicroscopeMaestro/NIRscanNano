@@ -17,9 +17,9 @@ def main():
         screen = pygame.display.set_mode((640, 360))
 
     colors = [
-        ("RED", (255, 0, 0)),
+        ("RED", (0, 0, 255)),     # Swapped to Blue internally so it projects as Red
         ("GREEN", (0, 255, 0)),
-        ("BLUE", (0, 0, 255)),
+        ("BLUE", (255, 0, 0)),    # Swapped to Red internally so it projects as Blue
         ("WHITE", (255, 255, 255)),
         ("BLACK", (0, 0, 0))
     ]

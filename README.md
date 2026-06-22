@@ -1,5 +1,46 @@
-# NIRScanner-Python
-This is an unofficial Python library for NIRScanner Nano produced by Texas Instruments.
+# NIRscanNano
+
+Python driver, scan CLI, and Flask web app for the **TI NIRscan Nano** near-infrared spectrometer, running on Raspberry Pi 5.
+
+Built on top of the original [NIRScanner-Python](https://github.com/HighTemplar-wjiang/NIRScanner-Python) library by Weiwei Jiang. Adds a terminal scan tool, a live web interface, and udev rules for USB access without root.
+
+## Added Tools
+
+| Tool | What it does |
+|---|---|
+| `scan_tool.py` | CLI scan utility — connect, scan, save CSV, ASCII chart |
+| `app/main.py` | Flask web app — live scan control and spectrum viewer |
+| `processing_app/main.py` | Post-processing Flask app for saved scan data |
+| `update_config.py` | Update scan configuration via I2C |
+| `99-nirscanner.rules` | udev rule — USB access without `sudo` |
+
+### USB Access (no sudo)
+
+```bash
+sudo cp 99-nirscanner.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+### CLI Scan Tool
+
+```bash
+python3 scan_tool.py
+```
+
+Scans and saves to `nir_scan_<timestamp>.csv`.
+
+### Web App
+
+```bash
+cd app
+pip install flask
+python3 main.py
+```
+
+Open `http://<raspberry-pi-ip>:5000` in a browser.
+
+---
 
 # Prerequisite
 - Operating System

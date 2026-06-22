@@ -14,55 +14,64 @@ def main():
 
     new_lines = []
     modified = False
-    has_bgr888 = False
+    has_dpi_overlay = False
+    has_i2c_overlay = False
     
     for line in lines:
         stripped = line.strip()
         
-        # Remove any legacy rgb-order or rgb565 color parameter overrides
-        if stripped.startswith("dtparam=rgb"):
-            print("Removing legacy color override parameter...")
+        # Remove any legacy parameter overrides or alternate I2C configurations
+        if (stripped.startswith("dtparam=rgb-order") or 
+            stripped == "dtparam=bgr888" or 
+            stripped == "dtparam=rgb888" or
+            "dtoverlay=i2c3-pi5" in stripped):
+            print(f"Removing config: {stripped}...")
             modified = True
             continue
             
-        # If it's the existing bgr888 parameter, we preserve it
-        if stripped == "dtparam=bgr888":
-            has_bgr888 = True
+        # Target the vc4-kms-dpi-generic overlay and ensure it uses default RGB666
+        if "dtoverlay=vc4-kms-dpi-generic" in stripped:
+            target = "dtoverlay=vc4-kms-dpi-generic,clock-frequency=25000000"
+            if stripped != target:
+                print(f"Updating generic DPI overlay to 18-bit default RGB666...")
+                line = target + "\n"
+                modified = True
+            has_dpi_overlay = True
             
-        # Revert generic DPI overlay back to standard (without bus-format overrides)
-        if "dtoverlay=vc4-kms-dpi-generic" in stripped and "bus-format" in stripped:
-            print("Reverting generic DPI overlay to remove bus-format override...")
-            line = "dtoverlay=vc4-kms-dpi-generic,clock-frequency=25000000\n"
-            modified = True
-            
+        # Target the i2c-gpio overlay and configure sda=23, scl=24
+        if "dtoverlay=i2c-gpio" in stripped:
+            target = "dtoverlay=i2c-gpio,i2c_gpio_sda=23,i2c_gpio_scl=24,i2c_gpio_delay_us=5,bus=5"
+            if stripped != target:
+                print(f"Updating software I2C to SDA=23, SCL=24 on bus 5...")
+                line = target + "\n"
+                modified = True
+            has_i2c_overlay = True
+
         new_lines.append(line)
 
-    # Insert dtparam=bgr888 if it's missing
-    if not has_bgr888:
-        print("Inserting dtparam=bgr888...")
-        insert_idx = -1
-        for idx, line in enumerate(new_lines):
-            if "dtparam=vactive=360" in line:
-                insert_idx = idx + 1
-                break
-        if insert_idx != -1:
-            new_lines.insert(insert_idx, "dtparam=bgr888\n")
-        else:
-            new_lines.append("dtparam=bgr888\n")
+    # If DPI overlay is missing, append it
+    if not has_dpi_overlay:
+        print("Inserting vc4-kms-dpi-generic...")
+        new_lines.append("dtoverlay=vc4-kms-dpi-generic,clock-frequency=25000000\n")
+        modified = True
+
+    # If I2C overlay is missing, append it
+    if not has_i2c_overlay:
+        print("Inserting i2c-gpio overlay...")
+        new_lines.append("dtoverlay=i2c-gpio,i2c_gpio_sda=23,i2c_gpio_scl=24,i2c_gpio_delay_us=5,bus=5\n")
         modified = True
 
     if not modified:
-        print("No changes needed. Configuration is already BGR888.")
+        print("No changes needed. Configuration is already correct.")
         return
 
     print(f"Writing changes to {config_path}...")
     try:
         with open(config_path, "w") as f:
             f.writelines(new_lines)
-        print("Successfully updated boot configuration to BGR888!")
+        print("Successfully updated boot configuration!")
     except Exception as e:
         print(f"ERROR writing file: {e}")
-        print("Make sure you run this script with sudo (e.g. sudo ./update_config.py)")
         sys.exit(1)
 
 if __name__ == "__main__":
